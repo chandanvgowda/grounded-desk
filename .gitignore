@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+.env
+models/
+audio/
+*.wav
+*.pt
+data/raw/
+__pycache__/
