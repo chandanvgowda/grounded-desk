@@ -1,0 +1,51 @@
+product_code,name,category,specs,minimum_order
+FST-001,Hex bolt,Fasteners,"polymer, M6",10
+FST-002,Socket cap screw,Fasteners,"polymer, M10",25
+FST-003,Wood screw,Fasteners,"stainless steel 304, M8",10
+FST-004,Anchor bolt,Fasteners,"polymer, 1 inch",10
+FST-005,Lock nut,Fasteners,"aluminium, standard",10
+TLS-006,Torque wrench,Hand tools,"mild steel, M6",25
+TLS-007,Adjustable spanner,Hand tools,"stainless steel 304, heavy duty",10
+TLS-008,Hacksaw blade,Hand tools,"aluminium, M8",100
+TLS-009,Utility knife,Hand tools,"stainless steel 304, standard",50
+TLS-010,Pipe wrench,Hand tools,"mild steel, 50 mm",25
+ELC-011,Cable gland,Electrical,"polymer, standard",50
+ELC-012,DIN rail,Electrical,"brass, M8",25
+ELC-013,Terminal block,Electrical,"brass, M6",10
+ELC-014,Circuit breaker,Electrical,"nylon, M6",50
+ELC-015,Junction box,Electrical,"brass, heavy duty",50
+SAF-016,Safety helmet,Safety,"mild steel, 1 inch",100
+SAF-017,Work gloves,Safety,"aluminium, M6",100
+SAF-018,Ear plugs,Safety,"mild steel, heavy duty",50
+SAF-019,Safety goggles,Safety,"polymer, heavy duty",50
+SAF-020,Hi-vis vest,Safety,"aluminium, M8",10
+PNT-021,Epoxy primer,Paint and coating,"mild steel, 1 inch",25
+PNT-022,Enamel paint,Paint and coating,"brass, M6",25
+PNT-023,Anti-rust spray,Paint and coating,"mild steel, standard",50
+PNT-024,Sealant tube,Paint and coating,"nylon, 1 inch",50
+PNT-025,Thinner,Paint and coating,"stainless steel 304, M10",50
+PKG-026,Stretch film,Packaging,"stainless steel 304, 1 inch",50
+PKG-027,Cardboard carton,Packaging,"polymer, 1 inch",10
+PKG-028,Bubble wrap,Packaging,"aluminium, 1 inch",25
+PKG-029,Packing tape,Packaging,"aluminium, 1 inch",25
+PKG-030,Strapping roll,Packaging,"stainless steel 304, standard",100
+PWR-031,Extension cord,Power,"brass, 1 inch",25
+PWR-032,Generator oil,Power,"polymer, M10",10
+PWR-033,Battery pack,Power,"stainless steel 304, 50 mm",10
+PWR-034,Charger unit,Power,"brass, standard",50
+PWR-035,Fuse pack,Power,"mild steel, M8",50
+MTL-036,Steel flat bar,Metal stock,"stainless steel 304, 1 inch",100
+MTL-037,Aluminium sheet,Metal stock,"nylon, 1 inch",100
+MTL-038,Copper rod,Metal stock,"stainless steel 304, M10",25
+MTL-039,Stainless pipe,Metal stock,"stainless steel 304, 1 inch",50
+MTL-040,Mild steel angle,Metal stock,"polymer, heavy duty",100
+HYD-041,Hose fitting,Hydraulics,"aluminium, standard",50
+HYD-042,Hydraulic filter,Hydraulics,"stainless steel 304, M8",100
+HYD-043,Seal kit,Hydraulics,"mild steel, 50 mm",10
+HYD-044,Pressure gauge,Hydraulics,"mild steel, M8",25
+HYD-045,Oil pump,Hydraulics,"polymer, standard",10
+LUB-046,Gear oil,Lubricants,"nylon, standard",100
+LUB-047,Grease cartridge,Lubricants,"aluminium, M10",10
+LUB-048,Chain lube,Lubricants,"polymer, 1 inch",10
+LUB-049,Cutting fluid,Lubricants,"polymer, heavy duty",50
+LUB-050,Dry lube spray,Lubricants,"polymer, M10",10
