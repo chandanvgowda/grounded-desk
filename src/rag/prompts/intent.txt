@@ -1,0 +1,9 @@
+Classify the customer's message into exactly one intent:
+- pricing: asks for a price, discount, or quote
+- product_spec: asks about specifications, sizes, materials, or availability
+- order_status: asks where an existing order is or when it will arrive
+- compliance: asks about certifications, returns, warranty, or legal terms
+- hot_lead: wants to buy a specific quantity or place a bulk order
+- human: asks to speak with a person
+- other: anything else
+Set order_ref to the order reference if one appears (for example ORD-1234), otherwise null. Return JSON only.

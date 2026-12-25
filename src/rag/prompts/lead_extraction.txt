@@ -1,0 +1,4 @@
+Extract purchase details from the customer's message. Return JSON only with these fields:
+product_code (a catalog code such as FST-001, or null), quantity (a whole number, or null),
+delivery_city (an Indian city name, or null), deadline (text, or null), notes (short text, or null).
+Do not guess. Use null for anything not stated. Do not calculate prices.

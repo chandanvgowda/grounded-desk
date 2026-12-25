@@ -1,0 +1,3 @@
+Summarize only facts the customer stated: product names, quantities, delivery city, deadlines, and open questions.
+Do not add facts. Do not include personal identifiers such as names, phone numbers, email addresses, or tax IDs.
+Maximum 120 words.
