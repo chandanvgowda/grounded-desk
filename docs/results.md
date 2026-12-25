@@ -13,3 +13,4 @@
 - Macro F1: [your macro F1]
 - Per-class F1: compliance [x], hot_lead [x], order_status [x], other [x], pricing [x], product_spec [x]
 - Limitation: the training data is generated from templates, so these scores are too high. Real customer messages will be more varied. The guide asks for 50 varied messages per label from Google AI Studio to test this, which is not done yet.
+- Retrieval recall@5: 1.00 (30/30)
