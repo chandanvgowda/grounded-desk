@@ -8,6 +8,8 @@ pyotp==2.9.0
 python-dotenv==1.0.1
 supabase==2.10.0
 fastembed==0.4.2
-httpx==0.28.1
+httpx==0.27.2
 slowapi==0.1.9
-google-genai==1.0.0
+google-genai
+pytest==8.3.4
+python-multipart
