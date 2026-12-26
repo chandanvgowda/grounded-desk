@@ -1,3 +1,4 @@
+import datetime as dt
 from fastapi import FastAPI, HTTPException, UploadFile
 from pydantic import BaseModel
 from src.auth.customer import (
@@ -5,6 +6,7 @@ from src.auth.customer import (
     check_code, start_password_reset, check_reset_code,
 )
 from src.db.client import db
+from src.util import now_utc, iso, parse_ts
 
 app = FastAPI(title="GroundedDesk API")
 
@@ -69,13 +71,32 @@ def customer_verify(body: VerifyIn):
 @app.post("/customer/login")
 def customer_login(body: LoginIn):
     email = body.email.lower().strip()
-    rows = db().table("customers").select("id,password_hash,email_verified") \
+    rows = db().table("customers") \
+        .select("id,password_hash,email_verified,failed_attempts,locked_until") \
         .eq("email", email).execute().data
-    if not rows or not verify_password(rows[0]["password_hash"], body.password):
+    if not rows:
         raise HTTPException(status_code=401, detail="Invalid email or password")
-    if not rows[0]["email_verified"]:
+    acct = rows[0]
+
+    locked_until = acct.get("locked_until")
+    if locked_until and parse_ts(locked_until) > now_utc():
+        raise HTTPException(status_code=423, detail="Account locked. Try again in 15 minutes.")
+
+    if not verify_password(acct["password_hash"], body.password):
+        attempts = (acct.get("failed_attempts") or 0) + 1
+        update = {"failed_attempts": attempts}
+        if attempts >= 5:
+            update["locked_until"] = iso(now_utc() + dt.timedelta(minutes=15))
+            update["failed_attempts"] = 0
+        db().table("customers").update(update).eq("id", acct["id"]).execute()
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+
+    if not acct["email_verified"]:
         raise HTTPException(status_code=403, detail="Email not verified")
-    return {"token": make_token(rows[0]["id"]), "token_type": "bearer"}
+
+    db().table("customers").update({"failed_attempts": 0, "locked_until": None}) \
+        .eq("id", acct["id"]).execute()
+    return {"token": make_token(acct["id"]), "token_type": "bearer"}
 
 @app.post("/customer/forgot-password")
 def customer_forgot_password(body: ForgotIn):
