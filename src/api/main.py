@@ -1,9 +1,14 @@
 import datetime as dt
-from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi import FastAPI, HTTPException, UploadFile, Header
 from pydantic import BaseModel
 from src.auth.customer import (
     hash_password, verify_password, make_token, start_verification,
     check_code, start_password_reset, check_reset_code,
+)
+from src.auth.employee import (
+    hash_password as emp_hash, verify_password as emp_verify,
+    new_totp_secret, totp_uri, check_totp, make_employee_token,
+    decode_employee_token,
 )
 from src.db.client import db
 from src.util import now_utc, iso, parse_ts
@@ -30,16 +35,22 @@ class ResetIn(BaseModel):
     code: str
     new_password: str
 
+class EmployeeLoginIn(BaseModel):
+    email: str
+    password: str
+    totp_code: str
+
+class EmployeeIn(BaseModel):
+    email: str
+    password: str
+    department: str
+    role: str
+
 class ChatIn(BaseModel):
     message: str
 
 class SearchIn(BaseModel):
     question: str
-
-class EmployeeIn(BaseModel):
-    email: str
-    department: str
-    role: str
 
 @app.get("/health")
 def health():
@@ -118,6 +129,45 @@ def customer_reset_password(body: ResetIn):
         .eq("email", email).execute()
     return {"status": "password updated"}
 
+@app.post("/admin/employees")
+def create_employee(body: EmployeeIn, authorization: str | None = Header(default=None)):
+    # Admin-only: requires an employee token with role "admin".
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Missing token")
+    try:
+        claims = decode_employee_token(authorization.removeprefix("Bearer "))
+    except Exception:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    if claims.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin role required")
+
+    if body.role not in ("sales", "support", "admin"):
+        raise HTTPException(status_code=400, detail="Invalid role")
+    secret = new_totp_secret()
+    db().table("employees").insert({
+        "email": body.email.lower().strip(),
+        "password_hash": emp_hash(body.password),
+        "department": body.department,
+        "role": body.role,
+        "totp_secret": secret,
+    }).execute()
+    return {"status": "employee created", "totp_uri": totp_uri(body.email, secret)}
+
+@app.post("/employee/login")
+def employee_login(body: EmployeeLoginIn):
+    email = body.email.lower().strip()
+    rows = db().table("employees") \
+        .select("id,password_hash,role,totp_secret,active") \
+        .eq("email", email).execute().data
+    if not rows or not rows[0]["active"]:
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    emp = rows[0]
+    if not emp_verify(emp["password_hash"], body.password):
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    if not check_totp(emp["totp_secret"], body.totp_code):
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    return {"token": make_employee_token(emp["id"], emp["role"]), "token_type": "bearer"}
+
 @app.post("/chat")
 def chat(body: ChatIn):
     raise HTTPException(status_code=501, detail="Not implemented yet (Part 6 and 9)")
@@ -129,14 +179,6 @@ def search(body: SearchIn):
 @app.get("/leads")
 def leads():
     raise HTTPException(status_code=501, detail="Not implemented yet (Part 7)")
-
-@app.post("/employee/login")
-def employee_login(body: LoginIn):
-    raise HTTPException(status_code=501, detail="Not implemented yet (Step 8.5)")
-
-@app.post("/admin/employees")
-def create_employee(body: EmployeeIn):
-    raise HTTPException(status_code=501, detail="Not implemented yet (Step 8.5)")
 
 @app.post("/voice/ask")
 def voice_ask(audio: UploadFile):
