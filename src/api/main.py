@@ -8,9 +8,10 @@ from src.auth.customer import (
 from src.auth.employee import (
     hash_password as emp_hash, verify_password as emp_verify,
     new_totp_secret, totp_uri, check_totp, make_employee_token,
-    decode_employee_token,
+    decode_employee_token, tags_for_employee,
 )
 from src.db.client import db
+from src.rag.retrieve import search_documents
 from src.util import now_utc, iso, parse_ts
 
 app = FastAPI(title="GroundedDesk API")
@@ -131,7 +132,6 @@ def customer_reset_password(body: ResetIn):
 
 @app.post("/admin/employees")
 def create_employee(body: EmployeeIn, authorization: str | None = Header(default=None)):
-    # Admin-only: requires an employee token with role "admin".
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Missing token")
     try:
@@ -168,17 +168,27 @@ def employee_login(body: EmployeeLoginIn):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     return {"token": make_employee_token(emp["id"], emp["role"]), "token_type": "bearer"}
 
-@app.post("/chat")
-def chat(body: ChatIn):
-    raise HTTPException(status_code=501, detail="Not implemented yet (Part 6 and 9)")
-
 @app.post("/search")
-def search(body: SearchIn):
-    raise HTTPException(status_code=501, detail="Not implemented yet (Step 8.6)")
+def search(body: SearchIn, authorization: str | None = Header(default=None)):
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Missing token")
+    try:
+        claims = decode_employee_token(authorization.removeprefix("Bearer "))
+    except Exception:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    tags = tags_for_employee(claims.get("role", ""))
+    if not tags:
+        raise HTTPException(status_code=403, detail="No document access for this role")
+    results = search_documents(body.question, tags)
+    return {"results": [{"source": r["source"], "text": r["chunk_text"]} for r in results]}
 
 @app.get("/leads")
 def leads():
     raise HTTPException(status_code=501, detail="Not implemented yet (Part 7)")
+
+@app.post("/chat")
+def chat(body: ChatIn):
+    raise HTTPException(status_code=501, detail="Not implemented yet (Part 6 and 9)")
 
 @app.post("/voice/ask")
 def voice_ask(audio: UploadFile):

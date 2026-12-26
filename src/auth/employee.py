@@ -8,6 +8,16 @@ from src.util import now_utc
 
 ph = PasswordHasher()
 
+ROLE_TAGS = {
+    "sales": ["public", "sales"],
+    "support": ["public", "support"],
+    "admin": ["public", "sales", "support", "admin"],
+}
+CUSTOMER_TAGS = ["public"]
+
+def tags_for_employee(role: str) -> list[str]:
+    return ROLE_TAGS.get(role, [])
+
 def hash_password(password: str) -> str:
     return ph.hash(password)
 
