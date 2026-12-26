@@ -2,16 +2,19 @@ import datetime as dt
 from fastapi import FastAPI, HTTPException, UploadFile, Header
 from pydantic import BaseModel
 from src.auth.customer import (
-    hash_password, verify_password, make_token, start_verification,
-    check_code, start_password_reset, check_reset_code,
+    hash_password, verify_password, make_token, decode_token,
+    start_verification, check_code, start_password_reset, check_reset_code,
 )
 from src.auth.employee import (
     hash_password as emp_hash, verify_password as emp_verify,
     new_totp_secret, totp_uri, check_totp, make_employee_token,
-    decode_employee_token, tags_for_employee,
+    decode_employee_token, tags_for_employee, CUSTOMER_TAGS,
 )
 from src.db.client import db
 from src.rag.retrieve import search_documents
+from src.rag.answer import grounded_answer
+from src.rag.lead import extract_lead
+from src.rag.leads_flow import handle_lead
 from src.util import now_utc, iso, parse_ts
 
 app = FastAPI(title="GroundedDesk API")
@@ -52,6 +55,11 @@ class ChatIn(BaseModel):
 
 class SearchIn(BaseModel):
     question: str
+
+def _bearer(authorization: str | None) -> str:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Missing token")
+    return authorization.removeprefix("Bearer ")
 
 @app.get("/health")
 def health():
@@ -130,17 +138,37 @@ def customer_reset_password(body: ResetIn):
         .eq("email", email).execute()
     return {"status": "password updated"}
 
+@app.post("/chat")
+def chat(body: ChatIn, authorization: str | None = Header(default=None)):
+    token = _bearer(authorization)
+    try:
+        claims = decode_token(token)  # customer tokens only (aud "customer")
+    except Exception:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    if len(body.message) > 2000:
+        raise HTTPException(status_code=400, detail="Message too long")
+
+    fields = extract_lead(body.message)
+    if fields is None:
+        return {"reply": "Could you tell me the product, quantity, and delivery city?"}
+
+    lead = handle_lead(fields)
+    if lead.get("hot"):
+        return {"reply": "Thanks. Your request has been passed to our sales team, "
+                         "and a draft quote will be reviewed by a person before it is sent.",
+                "lead_id": lead["lead_id"], "quote": lead["quote"]}
+
+    result = grounded_answer(body.message, CUSTOMER_TAGS)
+    return {"reply": result["answer"], "sources": result["sources"]}
+
 @app.post("/admin/employees")
 def create_employee(body: EmployeeIn, authorization: str | None = Header(default=None)):
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Missing token")
     try:
-        claims = decode_employee_token(authorization.removeprefix("Bearer "))
+        claims = decode_employee_token(_bearer(authorization))
     except Exception:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
     if claims.get("role") != "admin":
         raise HTTPException(status_code=403, detail="Admin role required")
-
     if body.role not in ("sales", "support", "admin"):
         raise HTTPException(status_code=400, detail="Invalid role")
     secret = new_totp_secret()
@@ -170,10 +198,8 @@ def employee_login(body: EmployeeLoginIn):
 
 @app.post("/search")
 def search(body: SearchIn, authorization: str | None = Header(default=None)):
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Missing token")
     try:
-        claims = decode_employee_token(authorization.removeprefix("Bearer "))
+        claims = decode_employee_token(_bearer(authorization))
     except Exception:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
     tags = tags_for_employee(claims.get("role", ""))
@@ -184,11 +210,7 @@ def search(body: SearchIn, authorization: str | None = Header(default=None)):
 
 @app.get("/leads")
 def leads():
-    raise HTTPException(status_code=501, detail="Not implemented yet (Part 7)")
-
-@app.post("/chat")
-def chat(body: ChatIn):
-    raise HTTPException(status_code=501, detail="Not implemented yet (Part 6 and 9)")
+    raise HTTPException(status_code=501, detail="Not implemented yet (Step 8.5 / Part 7 queue)")
 
 @app.post("/voice/ask")
 def voice_ask(audio: UploadFile):
