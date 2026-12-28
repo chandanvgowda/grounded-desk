@@ -230,3 +230,4 @@ data/raw/
 __pycache__/
 .env
 admin_qr.png
+server.log
