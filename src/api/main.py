@@ -15,6 +15,9 @@ from src.rag.retrieve import search_documents
 from src.rag.answer import grounded_answer
 from src.rag.lead import extract_lead
 from src.rag.leads_flow import handle_lead
+from src.memory.conversation import (
+    get_or_create_conversation, recent_messages, save_message, maybe_summarize,
+)
 from src.util import now_utc, iso, parse_ts
 
 app = FastAPI(title="GroundedDesk API")
@@ -52,6 +55,7 @@ class EmployeeIn(BaseModel):
 
 class ChatIn(BaseModel):
     message: str
+    conversation_id: str | None = None
 
 class SearchIn(BaseModel):
     question: str
@@ -142,24 +146,41 @@ def customer_reset_password(body: ResetIn):
 def chat(body: ChatIn, authorization: str | None = Header(default=None)):
     token = _bearer(authorization)
     try:
-        claims = decode_token(token)  # customer tokens only (aud "customer")
+        claims = decode_token(token)
     except Exception:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
+    owner_id = claims["sub"]
     if len(body.message) > 2000:
         raise HTTPException(status_code=400, detail="Message too long")
 
+    try:
+        conv_id = get_or_create_conversation(owner_id, body.conversation_id)
+    except LookupError:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+
+    history = recent_messages(owner_id, conv_id)
+    save_message(conv_id, "user", body.message)
+
     fields = extract_lead(body.message)
     if fields is None:
-        return {"reply": "Could you tell me the product, quantity, and delivery city?"}
+        reply = "Could you tell me the product, quantity, and delivery city?"
+        sources = []
+    else:
+        lead = handle_lead(fields, conversation_id=conv_id)
+        if lead.get("hot"):
+            reply = ("Thanks. Your request has been passed to our sales team, "
+                     "and a draft quote will be reviewed by a person before it is sent.")
+            save_message(conv_id, "assistant", reply)
+            maybe_summarize(owner_id, conv_id)
+            return {"conversation_id": conv_id, "reply": reply,
+                    "lead_id": lead["lead_id"], "quote": lead["quote"]}
+        memory = "\n".join(f"{m['role']}: {m['content']}" for m in history)
+        result = grounded_answer(body.message, CUSTOMER_TAGS, memory=memory)
+        reply, sources = result["answer"], result["sources"]
 
-    lead = handle_lead(fields)
-    if lead.get("hot"):
-        return {"reply": "Thanks. Your request has been passed to our sales team, "
-                         "and a draft quote will be reviewed by a person before it is sent.",
-                "lead_id": lead["lead_id"], "quote": lead["quote"]}
-
-    result = grounded_answer(body.message, CUSTOMER_TAGS)
-    return {"reply": result["answer"], "sources": result["sources"]}
+    save_message(conv_id, "assistant", reply)
+    maybe_summarize(owner_id, conv_id)
+    return {"conversation_id": conv_id, "reply": reply, "sources": sources}
 
 @app.post("/admin/employees")
 def create_employee(body: EmployeeIn, authorization: str | None = Header(default=None)):
@@ -210,7 +231,7 @@ def search(body: SearchIn, authorization: str | None = Header(default=None)):
 
 @app.get("/leads")
 def leads():
-    raise HTTPException(status_code=501, detail="Not implemented yet (Step 8.5 / Part 7 queue)")
+    raise HTTPException(status_code=501, detail="Not implemented yet (employee lead queue)")
 
 @app.post("/voice/ask")
 def voice_ask(audio: UploadFile):
